@@ -1,5 +1,4 @@
 import os
-import random
 import urllib.request
 import json
 import ssl
@@ -7,18 +6,54 @@ from datetime import datetime, timedelta, timezone
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN")
 CHAT_ID = "7327733803"
+STATE_FILE = "rotation_index.txt"
 
 ssl_context = ssl._create_unverified_context()
 
-PAIRS_LIST = [
-    "USD/INR (Refined Deep Shadow)",
-    "EUR/USD (Wick Rejection Core)"
+# لامحدود روٹیشن پول — آپ یہاں جتنے چاہیں نئے پیئرز شامل کر سکتے ہیں
+UNLIMITED_PAIRS_POOL = [
+    "EUR/USD OTC (Wick Rejection Core)",
+    "USD/INR OTC (Refined Deep Shadow)",
+    "USD/JPY OTC (Deep Shadow Rotation)",
+    "GBP/USD OTC (Wick Rejection Core)",
+    "AUD/USD OTC (Refined Deep Shadow)",
+    "USD/CAD OTC (Deep Shadow Rotation)",
+    "EUR/JPY OTC (Wick Rejection Core)",
+    "GBP/JPY OTC (Refined Deep Shadow)",
+    "AUD/JPY OTC (Deep Shadow Rotation)",
+    "EUR/GBP OTC (Wick Rejection Core)",
+    "NZD/USD OTC (Refined Deep Shadow)",
+    "USD/CHF OTC (Deep Shadow Rotation)",
+    "EUR/AUD OTC (Wick Rejection Core)",
+    "GBP/AUD OTC (Refined Deep Shadow)",
+    "CAD/JPY OTC (Deep Shadow Rotation)"
 ]
 
-def send_signal():
-    selected_pair = random.choice(PAIRS_LIST)
+def get_next_unlimited_pair():
+    pairs = [p.strip() for p in UNLIMITED_PAIRS_POOL if p.strip()]
+    if not pairs:
+        return "EUR/USD OTC (Default Pair)"
 
-    # UTC +6 time zone set karna (Aapke chart ke mutabiq)
+    current_index = 0
+    if os.path.exists(STATE_FILE):
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
+            content = f.read().strip()
+            if content.isdigit():
+                current_index = int(content) % len(pairs)
+
+    selected_pair = pairs[current_index]
+
+    # اگلے رن کے لیے انڈیکس آگے بڑھائیں (لسٹ کتنی بھی لمبی ہو، خود بخود ایڈجسٹ ہوگا)
+    next_index = (current_index + 1) % len(pairs)
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        f.write(str(next_index))
+
+    return selected_pair
+
+def send_signal():
+    selected_pair = get_next_unlimited_pair()
+
+    # UTC +6 time zone set karna (Chart ke mutabiq)
     chart_zone = timezone(timedelta(hours=6))
     now_chart = datetime.now(chart_zone)
 
@@ -36,7 +71,7 @@ def send_signal():
         f"• *Entry / Expiry:* `{signal_time_str} to {expiry_time_str}` (1 Minute Window)\n"
         f"• *Probability:* 88%\n"
         f"• *Instruction:* Check 50% Upper Wick Rejection & Lock Call!\n\n"
-        f"👑 *Status:* Sovereign Pool Synchronized & Locked (UTC+6 Chart Aligned)"
+        f"👑 *Status:* Sovereign Pool Synchronized & Locked (UTC+6 Unlimited Rotation)"
     )
 
     send_url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
@@ -56,4 +91,5 @@ def send_signal():
 
 if __name__ == "__main__":
     send_signal()
+
 
